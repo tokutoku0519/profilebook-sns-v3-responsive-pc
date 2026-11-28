@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
-import { supabaseUrlOrNull } from '@/lib/dbGuard';
+import { supabaseUrlOrNull, withPreviewGuard } from '@/lib/dbGuard';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -24,7 +24,7 @@ export async function GET(req: NextRequest) {
   const url = supabaseUrlOrNull(), key = process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!hook || !url || !key) return NextResponse.json({ ok: false, reason: 'not_configured' }, { status: 503 });
 
-  const admin = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false }, global: { fetch: (input, init) => fetch(input, { ...init, cache: 'no-store' }) } });
+  const admin = createClient(url, key, withPreviewGuard({ auth: { persistSession: false, autoRefreshToken: false }, global: { fetch: (input: RequestInfo | URL, init?: RequestInit) => fetch(input, { ...init, cache: 'no-store' }) } }));
   const overdueBefore = new Date(Date.now() - OVERDUE_DAYS * 86_400_000).toISOString();
   let open = 0, overdue = 0, source = 'account_deletion_requests';
   const t = await admin.from('account_deletion_requests').select('requested_at').in('status', ['received', 'in_progress']);

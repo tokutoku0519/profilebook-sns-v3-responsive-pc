@@ -156,6 +156,16 @@
 | `supabase/staging/table_row_counts.sql` | 全テーブルの行数（適用前後でデータが変わっていないかの比較） |
 | オンボーディングとゲームの保存の競合の修正 | 別のタブが案内の完了を記録した直後に、このタブがコインなどを保存しても、記録が消えない（修正前は消えていた＝案内がもう一度出る。回答・コインは修正前から消えない） |
 
+### 3-1b. 接続先の確認と、確認できないときの停止（2026-11-28 追加）
+
+- 検証用の DB にだけ、目印の関数 `public.miri_environment()`（`'staging'` を返すだけ）を置く：`supabase/staging/01_environment_marker.sql`（取り消し：`01_environment_marker_rollback.sql`）。印の表・@example.com 以外のユーザーの有無を確かめ、条件を満たさないと何も作らずに止まる。**本番には作らない。**
+- プレビューのアプリは、Supabase へのすべての通信（読み書き・ログイン）の前に、公開キー（anon）でこの関数を呼ぶ。`'staging'` が返ったときだけ通し、返らなければ 503 を返して止める（`src/lib/dbGuard.ts` の `withPreviewGuard`。ブラウザ・サーバーのすべての接続、リアルタイムの通知を含む）。確認できなかったときは 15 秒ごとに確かめ直す。
+- 止めているあいだは、画面の上に赤い警告を出す（`src/components/PreviewDbWarning.tsx`）。
+- `/api/env-check` は、service_role キーを使わず、この目印で判定する（`markerCheck`・`dataAccess` を表示）。
+- 本番（Production）と手元の開発では、目印の問い合わせをせず、通信の仕方は今までと同じ。
+- テスト：`scripts/closed-test/preview_guard.mjs`（プレビューとしてのビルドで 14 項目、本番としてのビルドで 5 項目）
+- 注意：検証用の `schema_fingerprint.sql` の結果には、この関数が 1 つ増える（本番と比べるときは、印の表とこの関数の行を除いて比べる）。
+
 ### 3-2. `NEXT_PUBLIC_APP_ENV=production` の影響
 
 コードの中でこの値を使うのは「仮のデータ（ダミー）を表示しない」ことだけ（`src/lib/env.ts`）。本番向けの特別な動き（課金・翻訳の本番モードなど）には使っていません。翻訳の「本番扱い」は Vercel の `VERCEL_ENV` で判断するので、プレビューでは本番扱いになりません。

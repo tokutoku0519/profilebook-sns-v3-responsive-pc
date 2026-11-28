@@ -19,6 +19,7 @@
 // ============================================================
 import { createHash } from 'node:crypto';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import { withPreviewGuard } from '@/lib/dbGuard';
 import {
   consentItemKey, isTranslatableProfilePath, permissionKeyOf, TRANSLATABLE_PROFILE_FIELDS,
   type ConsentCandidate, type ConsentItem, type KeptReason, type ScopeMode, type TranslateItem,
@@ -152,7 +153,7 @@ export class MemoryStore implements TranslationStore {
   private seq = 0;
 
   constructor(private cfg: TranslationConfig, url: string, anonKey: string, private now = () => Date.now()) {
-    this.anon = createClient(url, anonKey, { auth: { persistSession: false, autoRefreshToken: false } });
+    this.anon = createClient(url, anonKey, withPreviewGuard({ auth: { persistSession: false, autoRefreshToken: false } }));
   }
 
   private month(m = monthOf(new Date(this.now()))) {

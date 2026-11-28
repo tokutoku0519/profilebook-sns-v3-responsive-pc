@@ -1,6 +1,7 @@
 import './globals.css';
 import type { Metadata } from 'next';
 import { siteUrl } from '@/lib/siteUrl';
+import PreviewDbWarning from '@/components/PreviewDbWarning';
 
 export const metadata: Metadata = {
   // OGP・canonical・相対画像パスの基準URL（NEXT_PUBLIC_SITE_URL があればそれ、無ければVercel/既定）
@@ -49,6 +50,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             検証環境（検証用データベース）
           </div>
         )}
+        {/* プレビューで接続先を確かめられないときだけ、赤い警告を出す（本番では何も出さない） */}
+        <PreviewDbWarning />
         {children}
       </body>
     </html>

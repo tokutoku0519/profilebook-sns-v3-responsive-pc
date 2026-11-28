@@ -6,7 +6,7 @@
 //   → 検証・伏せ字を戻す → 保存 → もう一度確認して返す
 // どこで止まっても、画面は原文を表示する（status: 'original'）。
 // ============================================================
-import { supabaseUrlOrNull } from '@/lib/dbGuard';
+import { supabaseUrlOrNull, withPreviewGuard } from '@/lib/dbGuard';
 import { createClient } from '@supabase/supabase-js';
 import type { Lang } from '@/lib/i18n';
 import { differsFromViewer, glossaryHits, itemKey, keepWithoutEngine, sourceLangOf, type KeptReason, type TranslateItem, type TranslateResult } from '../shared';
@@ -27,7 +27,7 @@ export function getRuntime(): Runtime {
   let store: TranslationStore | null = null;
   if (cfg.enabled) {
     store = cfg.store === 'db'
-      ? new DbStore(createClient(url, process.env.SUPABASE_SERVICE_ROLE_KEY ?? '', { auth: { persistSession: false, autoRefreshToken: false } }), cfg)
+      ? new DbStore(createClient(url, process.env.SUPABASE_SERVICE_ROLE_KEY ?? '', withPreviewGuard({ auth: { persistSession: false, autoRefreshToken: false } })), cfg)
       : new MemoryStore(cfg, url, anon);
   }
   runtime = { cfg, store, engine: engineFor(cfg) };
@@ -39,7 +39,7 @@ export async function userIdFromToken(token: string): Promise<string | null> {
   if (!token) return null;
   const url = supabaseUrlOrNull(), anon = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
   if (!url || !anon) return null;
-  const client = createClient(url, anon, { auth: { persistSession: false, autoRefreshToken: false } });
+  const client = createClient(url, anon, withPreviewGuard({ auth: { persistSession: false, autoRefreshToken: false } }));
   const { data, error } = await client.auth.getUser(token);
   return error ? null : data.user?.id ?? null;
 }

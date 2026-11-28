@@ -1,7 +1,7 @@
 import { createServerClient } from '@supabase/ssr';
 import { cookies } from 'next/headers';
 import { NextResponse, type NextRequest } from 'next/server';
-import { supabaseUrlOrNull } from '@/lib/dbGuard';
+import { supabaseUrlOrNull, withPreviewGuard } from '@/lib/dbGuard';
 
 export async function GET(request: NextRequest) {
   const { searchParams, origin } = new URL(request.url);
@@ -13,7 +13,7 @@ export async function GET(request: NextRequest) {
     const supabase = createServerClient(
       url,
       process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-      {
+      withPreviewGuard<Parameters<typeof createServerClient>[2]>({
         cookies: {
           getAll() { return cookieStore.getAll(); },
           setAll(cookiesToSet) {
@@ -22,7 +22,7 @@ export async function GET(request: NextRequest) {
             );
           },
         },
-      }
+      })
     );
     const { error } = await supabase.auth.exchangeCodeForSession(code);
     if (!error) {

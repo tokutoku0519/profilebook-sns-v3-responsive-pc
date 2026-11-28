@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
-import { supabaseUrlOrNull } from '@/lib/dbGuard';
+import { supabaseUrlOrNull, withPreviewGuard } from '@/lib/dbGuard';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -35,10 +35,10 @@ async function asUser(req: NextRequest): Promise<{ client: SupabaseClient; userI
   const auth = req.headers.get('authorization') ?? '';
   const token = auth.startsWith('Bearer ') ? auth.slice(7) : '';
   if (!url || !anon || !token) return null;
-  const client = createClient(url, anon, {
+  const client = createClient(url, anon, withPreviewGuard({
     auth: { persistSession: false, autoRefreshToken: false },
-    global: { headers: { Authorization: `Bearer ${token}` }, fetch: (input, init) => fetch(input, { ...init, cache: 'no-store' }) },
-  });
+    global: { headers: { Authorization: `Bearer ${token}` }, fetch: (input: RequestInfo | URL, init?: RequestInit) => fetch(input, { ...init, cache: 'no-store' }) },
+  }));
   const { data, error } = await client.auth.getUser(token);
   if (error || !data.user) return null;
   return { client, userId: data.user.id };

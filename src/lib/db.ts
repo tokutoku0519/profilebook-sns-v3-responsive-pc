@@ -5,6 +5,7 @@
 // supabase 未設定（null）の場合は安全に空を返す or 何もしない。
 // ============================================================
 import { supabase } from './supabase';
+import { previewDbAllowed } from './dbGuard';
 import { registerUserTitles } from './titles';
 
 // DBから読んだ profiles の称号を、画面表示用に "@username" キーで登録する。
@@ -951,6 +952,8 @@ export async function subscribeNotifications(onInsert: (row: NotificationRow) =>
   if (!supabase) return () => {};
   const uid = await getCurrentUserId();
   if (!uid) return () => {};
+  // リアルタイムの接続（WebSocket）は fetch の安全装置を通らないので、プレビューでは目印を確かめてからつなぐ
+  if (!(await previewDbAllowed())) return () => {};
   // チャンネル名は購読ごとに一意にする。同名だと supabase-js が購読済みの既存チャンネルを
   // 返すため、解除前に再購読（React StrictMode の effect 二重実行など）すると
   // 「subscribe() 後に postgres_changes を追加できない」エラーになる。
