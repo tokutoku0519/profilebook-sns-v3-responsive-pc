@@ -3,7 +3,7 @@
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { LANG_LIST, type Lang } from '@/lib/i18n';
-import { saveProfileIdentity, isUsernameAvailable } from '@/lib/db';
+import { saveProfileIdentity, isUsernameAvailable, getMyConsentStatus, recordMyConsent } from '@/lib/db';
 
 const MAIN_LANGS = ['ja', 'en', 'ko', 'zh', 'zh-tw', 'id', 'th', 'vi', 'tl', 'ms'];
 
@@ -61,6 +61,14 @@ export default function SetupPage() {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const [idStatus, setIdStatus] = useState<IdStatus>('idle');
+  // 規約・プライバシーポリシーへの同意の記録が今の版でないとき（例：記録のないアカウント）だけ、ここで同意してもらう
+  const [consentVersion, setConsentVersion] = useState<string | null>(null);
+  const [consentChecked, setConsentChecked] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    getMyConsentStatus().then((st) => { if (alive && st && !st.agreed && st.version) setConsentVersion(st.version); });
+    return () => { alive = false; };
+  }, []);
 
   // 変更前の自分のID（編集時は自分のIDは「使用可」として扱う）
   const originalId = readLS('miri_username');
@@ -104,7 +112,20 @@ export default function SetupPage() {
       setError('表示名を入力してください');
       return;
     }
+    if (consentVersion && !consentChecked) {
+      setError('利用規約とプライバシーポリシーへの同意が必要です');
+      return;
+    }
     setLoading(true);
+    if (consentVersion) {
+      const ok = await recordMyConsent(consentVersion);
+      if (!ok) {
+        setError('同意を記録できませんでした。通信を確認して、もう一度お試しください');
+        setLoading(false);
+        return;
+      }
+      setConsentVersion(null);
+    }
 
     // Supabase のプロフィール（ID・表示名）を保存。
     // 未認証や未設定（＝①デモ等）のときは best-effort で先へ進む。
@@ -240,11 +261,26 @@ export default function SetupPage() {
             </div>
           </div>
 
+          {consentVersion && (
+            <div className="rounded-2xl bg-base px-4 py-3" data-setup-consent>
+              <label className="flex cursor-pointer items-start gap-3">
+                <input type="checkbox" checked={consentChecked} onChange={(e) => { setConsentChecked(e.target.checked); setError(''); }}
+                  className="mt-0.5 h-5 w-5 shrink-0 cursor-pointer accent-pink" />
+                <span className="text-xs font-bold leading-5 text-ink">
+                  <a href="/terms" target="_blank" rel="noopener noreferrer" className="text-pink underline">利用規約</a>
+                  と
+                  <a href="/privacy" target="_blank" rel="noopener noreferrer" className="text-pink underline">プライバシーポリシー</a>
+                  に同意します
+                </span>
+              </label>
+            </div>
+          )}
+
           {error && <p className="text-center text-xs font-bold text-red-500">{error}</p>}
 
           <button
             type="submit"
-            disabled={loading || miriId.length < ID_MIN || !displayName.trim() || idStatus === 'taken' || idStatus === 'reserved' || idStatus === 'invalid'}
+            disabled={loading || (consentVersion !== null && !consentChecked) || miriId.length < ID_MIN || !displayName.trim() || idStatus === 'taken' || idStatus === 'reserved' || idStatus === 'invalid'}
             className="h-12 w-full rounded-full bg-pink text-sm font-black text-white shadow-floating transition active:scale-[0.98] disabled:opacity-60"
           >
             {loading ? '...' : 'はじめる →'}

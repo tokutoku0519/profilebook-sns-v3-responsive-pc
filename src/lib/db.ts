@@ -6,6 +6,7 @@
 // ============================================================
 import { supabase } from './supabase';
 import { previewDbAllowed } from './dbGuard';
+import { NEW_USER_DISPLAY_NAME } from './signup';
 import { registerUserTitles } from './titles';
 
 // DBから読んだ profiles の称号を、画面表示用に "@username" キーで登録する。
@@ -360,13 +361,11 @@ export async function ensureProfile(): Promise<ProfileRow | null> {
     registerProfileTitles(row);
     return row;
   }
-  // 行が無い＝旧アカウント等。フォールバックのID/表示名で作成する。
-  const base =
-    (user.email?.split('@')[0] || 'user').replace(/[^a-zA-Z0-9_]/g, '').toLowerCase() || 'user';
-  const username = `${base}_${user.id.slice(0, 4)}`;
+  // 行が無い＝旧アカウント等。仮のID/表示名で作成する（メールアドレスからは作らない。/setup で決めてもらう）
+  const username = `user_${user.id.replace(/-/g, '').slice(0, 12)}`;
   const { data: created, error } = await supabase
     .from('profiles')
-    .insert({ id: user.id, username, display_name: base })
+    .insert({ id: user.id, username, display_name: NEW_USER_DISPLAY_NAME })
     .select('*')
     .single();
   if (error) return null;
@@ -1367,4 +1366,24 @@ export async function getBlogPostsByUserShared(username: string): Promise<any[]>
       postedAt: p.created_at,
     };
   });
+}
+
+// ── 規約・プライバシーポリシーへの同意の記録（supabase/migrations/0004_invitations.sql）─────────
+/** 自分の同意の記録が今の版であるか。null＝確かめられない（0004 が未適用の DB など。その場合は止めない） */
+export async function getMyConsentStatus(): Promise<{ agreed: boolean; version: string } | null> {
+  if (!supabase) return null;
+  try {
+    const { data, error } = await supabase.rpc('my_consent_status');
+    if (error || !Array.isArray(data) || data.length === 0) return null;
+    return { agreed: !!(data[0] as any).agreed, version: String((data[0] as any).current_version ?? '') };
+  } catch { return null; }
+}
+
+/** 今の版への同意を記録する（サーバーが版を確かめ、時刻はサーバーの時刻） */
+export async function recordMyConsent(version: string): Promise<boolean> {
+  if (!supabase) return false;
+  try {
+    const { data, error } = await supabase.rpc('record_my_consent', { p_terms_version: version });
+    return !error && data === true;
+  } catch { return false; }
 }

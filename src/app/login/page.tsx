@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
 import { TERMS_VERSION } from '@/lib/terms';
 import { prepareLocalForUser } from '@/lib/localData';
+import { SIGNUP_MODE, signupErrorMessage } from '@/lib/signup';
 
 function setAuthCookie() {
   const expires = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toUTCString();
@@ -42,7 +43,7 @@ export default function LoginPage() {
           },
         },
       });
-      if (err) { setError(err.message); setLoading(false); return; }
+      if (err) { setError(signupErrorMessage(err.message)); setLoading(false); return; }
       if (data.session) {
         prepareLocalForUser(data.user?.id);   // 前にこの端末を使っていた人のデータを消す（同じ人なら残す）
         setAuthCookie();
@@ -132,12 +133,19 @@ export default function LoginPage() {
             {loading ? '...' : mode === 'login' ? 'ログイン' : '登録する'}
           </button>
         </form>
-        <button
-          onClick={() => { setMode(m => m === 'login' ? 'signup' : 'login'); setError(''); }}
-          className="mt-4 w-full text-center text-xs font-bold text-muted"
-        >
-          {mode === 'login' ? 'アカウントを作成する →' : '← ログインに戻る'}
-        </button>
+        {/* 招待制のあいだは、新規登録は招待ページからだけ（登録できるかはサーバーが決める） */}
+        {SIGNUP_MODE === 'invite' ? (
+          <a href="/invite" data-invite-link className="mt-4 block w-full text-center text-xs font-bold text-pink">
+            招待コードをお持ちの方は、こちらから登録 →
+          </a>
+        ) : (
+          <button
+            onClick={() => { setMode(m => m === 'login' ? 'signup' : 'login'); setError(''); }}
+            className="mt-4 w-full text-center text-xs font-bold text-muted"
+          >
+            {mode === 'login' ? 'アカウントを作成する →' : '← ログインに戻る'}
+          </button>
+        )}
         <p className="mt-3 text-center text-[10px] font-bold text-muted">
           <a href="/terms" target="_blank" rel="noopener noreferrer" className="underline">利用規約</a>
           <span className="mx-1">·</span>

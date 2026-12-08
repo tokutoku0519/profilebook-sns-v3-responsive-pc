@@ -8,6 +8,7 @@ import { TERMS_VERSION } from '@/lib/terms';
 import { getMyProfile } from '@/lib/db';
 import { prepareLocalForUser } from '@/lib/localData';
 import { Turnstile, TURNSTILE_ENABLED, resetTurnstile } from '@/components/Turnstile';
+import { SIGNUP_MODE, signupErrorMessage } from '@/lib/signup';
 
 function setAuthCookie() {
   const expires = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toUTCString();
@@ -100,7 +101,7 @@ export default function Page() {
           },
         },
       });
-      if (err) { setError(err.message); setLoading(false); setCaptchaToken(''); resetTurnstile(); return; }
+      if (err) { setError(signupErrorMessage(err.message)); setLoading(false); setCaptchaToken(''); resetTurnstile(); return; }
       if (data.session) {
         // 初回は /setup でID・名前を設定してもらう
         const fallbackId = data.user?.id?.split('-')[0] || 'me';
@@ -231,15 +232,22 @@ export default function Page() {
             <path fill="#4CAF50" d="M24 44c5.3 0 10.1-2 13.7-5.3l-6.3-5.3C29.3 34.9 26.8 36 24 36c-5.2 0-9.6-3.3-11.2-7.9l-6.5 5C9.6 39.6 16.2 44 24 44z" />
             <path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.1-4 5.4l6.3 5.3C41.4 36 44 30.5 44 24c0-1.3-.1-2.3-.4-3.5z" />
           </svg>
-          Googleで続ける
+          {SIGNUP_MODE === 'invite' ? 'Googleでログイン（登録済みの方）' : 'Googleで続ける'}
         </button>
 
-        <button
-          onClick={() => { setMode(m => m === 'login' ? 'signup' : 'login'); setError(''); }}
-          className="mt-4 w-full text-center text-xs font-bold text-muted"
-        >
-          {mode === 'login' ? 'アカウントを作成する →' : '← ログインに戻る'}
-        </button>
+        {/* 招待制のあいだは、新規登録は招待ページからだけ（登録できるかはサーバーが決める） */}
+        {SIGNUP_MODE === 'invite' ? (
+          <a href="/invite" data-invite-link className="mt-4 block w-full text-center text-xs font-bold text-pink">
+            招待コードをお持ちの方は、こちらから登録 →
+          </a>
+        ) : (
+          <button
+            onClick={() => { setMode(m => m === 'login' ? 'signup' : 'login'); setError(''); }}
+            className="mt-4 w-full text-center text-xs font-bold text-muted"
+          >
+            {mode === 'login' ? 'アカウントを作成する →' : '← ログインに戻る'}
+          </button>
+        )}
         <p className="mt-3 text-center text-[10px] font-bold text-muted">
           <a href="/terms" target="_blank" rel="noopener noreferrer" className="underline">利用規約</a>
           <span className="mx-1">·</span>
